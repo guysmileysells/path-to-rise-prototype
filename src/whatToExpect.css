@@ -1,0 +1,13 @@
+.what-to-expect { font-size: 1rem; line-height: 1.65; }
+.what-to-expect h1 { font-size: clamp(1.65rem, 5vw, 2rem); line-height: 1.2; }
+.what-to-expect h2 { font-size: 1.125rem; line-height: 1.45; margin: 0; }
+.what-to-expect p { margin: 0.85em 0 0; }
+.expect-before, .expect-section { border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-primary); }
+.expect-before { padding: var(--space-4); }
+.expect-section > summary { min-height: 56px; padding: var(--space-4); cursor: pointer; display: list-item; list-style-position: inside; scroll-margin-top: var(--space-3); }
+.expect-section > summary h2 { display: inline; }
+.expect-section[open] > summary { border-bottom: 1px solid var(--color-border-soft); }
+.expect-content { padding: 0 var(--space-4) var(--space-4); }
+.what-to-expect button { min-height: 48px; white-space: normal; }
+.expect-content button { width: 100%; margin-top: var(--space-4); }
+.what-to-expect > button { margin-bottom: var(--space-4); }

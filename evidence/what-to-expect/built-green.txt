@@ -1,0 +1,17 @@
+
+Running 12 tests using 1 worker
+
+  ok  1 [mobile] › tests\browser\what-to-expect.spec.ts:9:3 › all four sections open downward and collapse at 320px (1.5s)
+  ok  2 [mobile] › tests\browser\what-to-expect.spec.ts:9:3 › all four sections open downward and collapse at 390px (1.0s)
+  ok  3 [mobile] › tests\browser\what-to-expect.spec.ts:9:3 › all four sections open downward and collapse at 1280px (966ms)
+  ok  4 [mobile] › tests\browser\what-to-expect.spec.ts:40:1 › copy matches actual counts, optional use and completion semantics without mutating saved data (857ms)
+  ok  5 [mobile] › tests\browser\what-to-expect.spec.ts:63:1 › deep links, reload, browser back and keyboard disclosure work (650ms)
+  ok  6 [mobile] › tests\browser\what-to-expect.spec.ts:81:1 › one homepage entry opens the expectation page and returns home (627ms)
+  ok  7 [desktop] › tests\browser\what-to-expect.spec.ts:9:3 › all four sections open downward and collapse at 320px (2.4s)
+  ok  8 [desktop] › tests\browser\what-to-expect.spec.ts:9:3 › all four sections open downward and collapse at 390px (2.2s)
+  ok  9 [desktop] › tests\browser\what-to-expect.spec.ts:9:3 › all four sections open downward and collapse at 1280px (2.0s)
+  ok 10 [desktop] › tests\browser\what-to-expect.spec.ts:40:1 › copy matches actual counts, optional use and completion semantics without mutating saved data (1.4s)
+  ok 11 [desktop] › tests\browser\what-to-expect.spec.ts:63:1 › deep links, reload, browser back and keyboard disclosure work (901ms)
+  ok 12 [desktop] › tests\browser\what-to-expect.spec.ts:81:1 › one homepage entry opens the expectation page and returns home (737ms)
+
+  12 passed (19.1s)

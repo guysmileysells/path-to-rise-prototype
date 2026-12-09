@@ -1,0 +1,24 @@
+{
+  "baseline": "d88d316",
+  "preserved": {
+    "src/dayRoadmap.ts": true,
+    "src/programContent.ts": true,
+    "src/taskPresentation.ts": true,
+    "src/toolContent.ts": true,
+    "src/InlineExpansion.tsx": true,
+    "src/RealTimeSupport.tsx": true,
+    "src/additionalSupportState.ts": true
+  },
+  "added_code_scan": {
+    "dangerouslySetInnerHTML": false,
+    "\\beval\\(": false,
+    "fetch\\(": false,
+    "localStorage\\.setItem": false,
+    "console\\.log": false
+  },
+  "source_sha256": {
+    "src/App.tsx": "764eaaa571db4b9f85ef95660b65bc8f8fa1af91cc8188771ba6f93f8e98528c",
+    "src/WhatToExpect.tsx": "ea8c99459953d884dd890c10bd59781cfc0745da6d6bfdf559e60221613df153",
+    "src/whatToExpect.css": "cd58d5b6bd0d515ad92c5a16ef0f0bea29ae39deb992cb549731665ba079d5dd"
+  }
+}
