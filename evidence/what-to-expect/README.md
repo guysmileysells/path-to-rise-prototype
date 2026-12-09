@@ -32,4 +32,15 @@
 - `cross-browser.json`: all four disclosures and return home passed in WebKit and Firefox at 390px, with no page errors. These are desktop-engine mobile viewport checks, not physical-phone acceptance.
 
 ## Publication
-Deployment and live checks pending. Physical-phone and real screen-reader testing are NOT VERIFIED. This is a prototype feature acceptance, not a production/clinical release certification.
+**LIVE and verified:** https://guysmileysells.github.io/path-to-rise-prototype/#what-to-expect
+- Homepage entry: one What to Expect button below Within reach.
+- Feature PR: https://github.com/guysmileysells/path-to-rise-prototype/pull/6 ; deployed merge `ec8d14346f4cdfe30415f03c8c99cb03ceff95b2`.
+- GitHub Pages run [48206621362](https://github.com/guysmileysells/path-to-rise-prototype/actions/runs/48206621362) completed successfully. CI repeated all **118 browser tests** successfully; lint had zero warnings/errors (`deployment.json`, `ci-summary.txt`).
+- Public-app checks: **12/12 passed** (`hosted-tests.txt`, `hosted-results.json`) including all four downward disclosures at 320/390/1280px, keyboard/history/reload, one homepage entry, Back to Home and Support navigation.
+- Hosted synthetic saved-writing and partial-progress check passed with no page errors (`hosted-state.json`). This does not inspect the owner's device data.
+- Served JS/CSS both returned HTTP 200 and are byte-identical to the accepted production build (`hosted-assets.json`, `verify-hosted-assets.py`).
+- Earlier foreground deployment-watch timeout was only a local wait limit. The separate tracked watch and subsequent direct API read confirmed successful build/deploy; no deployment retry was needed.
+- Generated log trailing whitespace was normalized without changing any words or results. Application source remained unchanged from the accepted candidate.
+- This closeout updates documentation/evidence only, with `[skip ci]` to avoid redeploying unchanged application code. The deployed application identity remains the merge above.
+
+Physical-phone and real screen-reader testing are NOT VERIFIED. This is a public prototype for owner testing, not a production/clinical release certification. Reload an old tab if needed; do not clear site data, which could remove local writing/progress.

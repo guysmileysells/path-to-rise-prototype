@@ -1,0 +1,5 @@
+Deployment: https://github.com/guysmileysells/path-to-rise-prototype/actions/runs/48206621362
+Deployed merge: ec8d14346f4cdfe30415f03c8c99cb03ceff95b2
+Exact relevant CI log excerpts:
+build	Run lint	2026-12-09T01:39:22.6412166Z Found 0 warnings and 0 errors.
+build	Verify mobile and desktop expansion behavior	2026-12-09T01:50:02.7085482Z   118 passed (10.2m)

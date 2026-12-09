@@ -1,0 +1,18 @@
+{
+  "base": "https://guysmileysells.github.io/path-to-rise-prototype/",
+  "passed": true,
+  "assets": [
+    {
+      "url": "https://guysmileysells.github.io/path-to-rise-prototype/assets/index-ZhqAK-5d.js",
+      "http": 200,
+      "sha256": "1cbb6a608bfa2dd549315a094ab396c7c83d041e0cbdb548769f434023a420c9",
+      "matchesAcceptedBuild": true
+    },
+    {
+      "url": "https://guysmileysells.github.io/path-to-rise-prototype/assets/index-CqyxC_VN.css",
+      "http": 200,
+      "sha256": "50acba092493ab424dcf95469c7f7b55b1c3f59165145634269ca78832c9f199",
+      "matchesAcceptedBuild": true
+    }
+  ]
+}
