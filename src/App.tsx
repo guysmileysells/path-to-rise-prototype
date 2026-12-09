@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import './App.css'
 import './todayA.css'
 import { RealTimeSupport } from './RealTimeSupport'
+import { WhatToExpect } from './WhatToExpect'
 import { favouriteStorageKey } from './additionalSupportState'
 import { RiseIcon } from './RiseIcon'
 import { getTaskPresentation, formatProgramText } from './taskPresentation'
@@ -53,6 +54,7 @@ import {
 } from './notificationContent.ts'
 
 type Tab = 'today' | 'reset' | 'path' | 'support'
+type Page = Tab | 'what-to-expect'
 type ProgramStatus = 'not_started' | 'in_progress' | 'program_complete'
 type ResetView = 'landing' | 'recommendation' | 'toolbox' | 'tool' | 'complete' | 'error'
 type ToolContext = 'reset' | 'toolbox' | 'day' | 'favourite' | 'recent'
@@ -226,10 +228,10 @@ function getNotificationPlatformCapability(): NotificationPlatformCapability {
   })
 }
 
-function getInitialTab(): Tab {
+function getInitialTab(): Page {
   if (typeof window === 'undefined') return 'today'
   const route = window.location.hash.replace('#', '').split('/')[0]
-  return navItems.some((item) => item.key === route) ? route as Tab : 'today'
+  return route === 'what-to-expect' ? route : navItems.some((item) => item.key === route) ? route as Tab : 'today'
 }
 
 function getProgramDay(day: number): ProgramDay {
@@ -310,7 +312,7 @@ function closeTodayPanels() {
 }
 
 function App() {
-  const [activeTab, setActiveTab] = useState<Tab>(getInitialTab)
+  const [activeTab, setActiveTab] = useState<Page>(getInitialTab)
   const [realTimeSupportOpen, setRealTimeSupportOpen] = useState(false)
   const realTimeSupportLaunch = useRef<HTMLButtonElement>(null)
   const [spaceRequest, setSpaceRequest] = useState(0)
@@ -404,7 +406,7 @@ function App() {
     }
   }, [toolState])
 
-  const goTo = useCallback((tab: Tab) => {
+  const goTo = useCallback((tab: Page) => {
     setRealTimeSupportOpen(false)
     setActiveTab(tab)
     window.location.hash = tab
@@ -709,7 +711,8 @@ function App() {
 
         <div className="screen">
           <div hidden={realTimeSupportOpen}>
-          {activeTab === 'today' && <Today progress={progress} toolState={toolState} personalization={personalization} notificationPreferences={notificationPreferences} notificationPermission={notificationPermission} notificationPlatform={notificationPlatform} notificationDeliveryStatus={notificationDeliveryStatus} onNotificationPreferencesChange={setNotificationPreferences} onRequestNotificationPermission={requestNotificationPermission} onOpenReset={openReset} onOpenPath={() => { setPathDayOpen(false); goTo('path') }} onOpenToolbox={() => { setResetView('toolbox'); goTo('reset') }} onOpenPersonalizedRecommendation={openPersonalizedRecommendation} onClearProgramData={clearProgramData} onClearToolData={clearToolData} onClearAllLocalData={clearAllLocalData} />}
+          {activeTab === 'what-to-expect' && <WhatToExpect onSupport={() => goTo('support')} onHome={() => { goTo('today'); requestAnimationFrame(() => document.getElementById('what-to-expect-entry')?.focus()) }} />}
+          {activeTab === 'today' && <Today onOpenExpect={() => goTo('what-to-expect')} progress={progress} toolState={toolState} personalization={personalization} notificationPreferences={notificationPreferences} notificationPermission={notificationPermission} notificationPlatform={notificationPlatform} notificationDeliveryStatus={notificationDeliveryStatus} onNotificationPreferencesChange={setNotificationPreferences} onRequestNotificationPermission={requestNotificationPermission} onOpenReset={openReset} onOpenPath={() => { setPathDayOpen(false); goTo('path') }} onOpenToolbox={() => { setResetView('toolbox'); goTo('reset') }} onOpenPersonalizedRecommendation={openPersonalizedRecommendation} onClearProgramData={clearProgramData} onClearToolData={clearToolData} onClearAllLocalData={clearAllLocalData} />}
           {activeTab === 'reset' && <ResetExperience view={resetView} selectedNeedId={selectedNeedId} activeToolId={activeToolId} activeToolContext={activeToolContext} toolState={toolState} personalization={personalization} onSelectNeed={selectNeed} onSetView={setResetView} onStartTool={startTool} onCompleteTool={completeStandaloneTool} onToggleFavourite={toggleFavourite} onHome={() => goTo('today')} onSupport={() => goTo('support')} />}
           {activeTab === 'path' && <MyPath progress={progress} progressModel={progressViewModel} toolState={toolState} selectedDay={selectedDay} dayDetailOpen={pathDayOpen} draftReflections={draftReflections} onSelectDay={(day) => { setSelectedDay(day); setPathDayOpen(true) }} onOpenDayDetail={() => setPathDayOpen(true)} onCloseDayDetail={() => setPathDayOpen(false)} onReset={openReset} onStartTool={startTool} onToggleFavourite={toggleFavourite} onToggleSection={toggleSection} onDraftReflection={(key, value) => setDraftReflections((current) => ({ ...current, [key]: value }))} onSaveReflection={saveReflection} onDeleteReflection={deleteReflection} onToggleRoadmapTask={toggleRoadmapTask} onCompleteDay={completeDay} onSupport={() => goTo('support')} />}
           {activeTab === 'support' && <Support />}
@@ -737,7 +740,7 @@ function App() {
   )
 }
 
-function Today({ progress, toolState, personalization, notificationPreferences, notificationPermission, notificationPlatform, notificationDeliveryStatus, onNotificationPreferencesChange, onRequestNotificationPermission, onOpenReset, onOpenPath, onOpenToolbox, onOpenPersonalizedRecommendation, onClearProgramData, onClearToolData, onClearAllLocalData }: { progress: ProgramProgress; toolState: ToolState; personalization: PersonalizationBundle; notificationPreferences: NotificationPreferences; notificationPermission: NotificationPermissionState; notificationPlatform: NotificationPlatformCapability; notificationDeliveryStatus: string; onNotificationPreferencesChange: (preferences: NotificationPreferences | ((current: NotificationPreferences) => NotificationPreferences)) => void; onRequestNotificationPermission: () => void; onOpenReset: () => void; onOpenPath: () => void; onOpenToolbox: () => void; onOpenPersonalizedRecommendation: (recommendation: PersonalizationRecommendation) => void; onClearProgramData: () => void; onClearToolData: () => void; onClearAllLocalData: () => void }) {
+function Today({ onOpenExpect, progress, toolState, personalization, notificationPreferences, notificationPermission, notificationPlatform, notificationDeliveryStatus, onNotificationPreferencesChange, onRequestNotificationPermission, onOpenReset, onOpenPath, onOpenToolbox, onOpenPersonalizedRecommendation, onClearProgramData, onClearToolData, onClearAllLocalData }: { onOpenExpect: () => void; progress: ProgramProgress; toolState: ToolState; personalization: PersonalizationBundle; notificationPreferences: NotificationPreferences; notificationPermission: NotificationPermissionState; notificationPlatform: NotificationPlatformCapability; notificationDeliveryStatus: string; onNotificationPreferencesChange: (preferences: NotificationPreferences | ((current: NotificationPreferences) => NotificationPreferences)) => void; onRequestNotificationPermission: () => void; onOpenReset: () => void; onOpenPath: () => void; onOpenToolbox: () => void; onOpenPersonalizedRecommendation: (recommendation: PersonalizationRecommendation) => void; onClearProgramData: () => void; onClearToolData: () => void; onClearAllLocalData: () => void }) {
   const model = useMemo(() => getHomeModel(progress), [progress])
   const currentDay = firstIncompleteDay(progress)
   const programComplete = progress.status === 'program_complete' || progress.completedDays.length === 28
@@ -788,6 +791,8 @@ function Today({ progress, toolState, personalization, notificationPreferences, 
           <RiseIcon name="bookmark" /><span>My Quick Kit{' '}<small>Your favourites and recent practices.</small></span>{' '}<span aria-hidden="true">›</span>
         </button>
       </section>
+
+      <button id="what-to-expect-entry" className="secondary" type="button" onClick={onOpenExpect}>What to Expect</button>
 
       <Disclosure className="calm-disclosure today-data-settings">
         <summary>

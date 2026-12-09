@@ -1,0 +1,47 @@
+
+Running 1 test using 1 worker
+
+  x  1 [mobile] › tests\browser\what-to-expect.spec.ts:5:1 › one homepage entry opens the expectation page and returns home (6.4s)
+
+
+  1) [mobile] › tests\browser\what-to-expect.spec.ts:5:1 › one homepage entry opens the expectation page and returns home
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByRole('button', { name: 'What to Expect', exact: true })
+    Expected: 1
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByRole('button', { name: 'What to Expect', exact: true }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'What to Expect', exact: true })
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+       6 |   await page.goto('./#today')
+       7 |   const entry = page.getByRole('button', { name: 'What to Expect', exact: true })
+    >  8 |   await expect(entry).toHaveCount(1)
+         |                       ^
+       9 |   const within = await page.getByRole('region', { name: 'Today supporting actions' }).boundingBox()
+      10 |   const button = await entry.boundingBox()
+      11 |   expect(button!.y).toBeGreaterThanOrEqual(within!.y + within!.height)
+        at C:\Users\I9-10900KF\projects\path-to-rise\app\tests\browser\what-to-expect.spec.ts:8:23
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence\what-to-expect\artifacts\what-to-expect-one-homepag-0a288-ation-page-and-returns-home-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: evidence\what-to-expect\artifacts\what-to-expect-one-homepag-0a288-ation-page-and-returns-home-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    evidence\what-to-expect\artifacts\what-to-expect-one-homepag-0a288-ation-page-and-returns-home-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace evidence\what-to-expect\artifacts\what-to-expect-one-homepag-0a288-ation-page-and-returns-home-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [mobile] › tests\browser\what-to-expect.spec.ts:5:1 › one homepage entry opens the expectation page and returns home

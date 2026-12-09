@@ -1,0 +1,47 @@
+
+Running 1 test using 1 worker
+
+  x  1 [mobile] › tests\browser\what-to-expect.spec.ts:9:3 › all four sections open downward and collapse at 320px (5.7s)
+
+
+  1) [mobile] › tests\browser\what-to-expect.spec.ts:9:3 › all four sections open downward and collapse at 320px
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  locator('.expect-section')
+    Expected: 4
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" locator('.expect-section') with timeout 5000ms
+      - waiting for locator('.expect-section')
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      11 |     await page.goto('./#what-to-expect')
+      12 |     const rows = page.locator('.expect-section')
+    > 13 |     await expect(rows).toHaveCount(4)
+         |                        ^
+      14 |     await expect(rows.locator('summary')).toHaveText(labels)
+      15 |     for (let i = 0; i < 4; i++) {
+      16 |       const row = rows.nth(i), summary = row.locator('summary'), panel = row.locator('.expect-content')
+        at C:\Users\I9-10900KF\projects\path-to-rise\app\tests\browser\what-to-expect.spec.ts:13:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    evidence\what-to-expect\artifacts\what-to-expect-all-four-se-8f649-nward-and-collapse-at-320px-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: evidence\what-to-expect\artifacts\what-to-expect-all-four-se-8f649-nward-and-collapse-at-320px-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    evidence\what-to-expect\artifacts\what-to-expect-all-four-se-8f649-nward-and-collapse-at-320px-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace evidence\what-to-expect\artifacts\what-to-expect-all-four-se-8f649-nward-and-collapse-at-320px-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [mobile] › tests\browser\what-to-expect.spec.ts:9:3 › all four sections open downward and collapse at 320px

@@ -1,0 +1,18 @@
+[
+  {
+    "engine": "webkit",
+    "status": "PASS",
+    "width": 390,
+    "sections": 4,
+    "home": true,
+    "pageErrors": []
+  },
+  {
+    "engine": "firefox",
+    "status": "PASS",
+    "width": 390,
+    "sections": 4,
+    "home": true,
+    "pageErrors": []
+  }
+]
