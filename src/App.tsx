@@ -69,6 +69,8 @@ type ProgramProgress = {
   lastReturn: 'today' | 'after_break'
 }
 
+type UpdateReflections = (change: { save: Record<string, string> } | { delete: string[] }) => void
+
 type ToolState = {
   favouriteToolIds: ToolId[]
   recentToolIds: ToolId[]
@@ -337,6 +339,7 @@ function App() {
   const [toolState, setToolState] = useState<ToolState>(getStoredToolState)
   const [selectedDay, setSelectedDay] = useState<number>(firstIncompleteDay(progress))
   const [pathDayOpen, setPathDayOpen] = useState(false)
+  const explicitlySavedProgress = useRef<ProgramProgress | null>(null)
   const [draftReflections, setDraftReflections] = useState<Record<string, string>>(() => progress.savedReflections)
   const [resetView, setResetView] = useState<ResetView>('landing')
   const [selectedNeedId, setSelectedNeedId] = useState<NeedId | null>(null)
@@ -391,6 +394,11 @@ function App() {
   }, [notificationPreferences, progress.completedDays.length, progress.status])
 
   useEffect(() => {
+    // Journal changes are written before updating React so a failure can leave drafts intact.
+    if (explicitlySavedProgress.current === progress) {
+      explicitlySavedProgress.current = null
+      return
+    }
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(progress))
     } catch {
@@ -618,46 +626,66 @@ function App() {
     })
   }
 
-  const saveReflection = (key: string, value: string) => {
-    const trimmedValue = value.trimEnd()
-    if (trimmedValue.length === 0) {
-      setStorageNotice({ tone: 'warning', message: 'Nothing was saved because this reflection is empty.' })
-      return
+  const updateReflections: UpdateReflections = change => {
+    const saving = 'save' in change
+    const keys = saving ? Object.keys(change.save) : change.delete
+    const savedReflections = { ...progress.savedReflections }
+    if (saving) {
+      const values = Object.values(change.save)
+      if (!values.some(value => value.trim())) {
+        setStorageNotice({ tone: 'warning', message: 'Nothing was saved because this reflection is empty.' })
+        return
+      }
+      if (values.join('').length > reflectionMaxLength) {
+        setStorageNotice({ tone: 'warning', message: `Reflection was not saved because it is over the ${reflectionMaxLength.toLocaleString()} character prototype limit.` })
+        return
+      }
     }
-    if (trimmedValue.length > reflectionMaxLength) {
-      setStorageNotice({ tone: 'warning', message: `Reflection was not saved because it is over the ${reflectionMaxLength.toLocaleString()} character prototype limit.` })
-      return
-    }
-    const nextProgress = {
-      ...progress,
-      status: 'in_progress' as const,
-      savedReflections: { ...progress.savedReflections, [key]: trimmedValue },
-    }
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(nextProgress))
-      setDraftReflections((current) => ({ ...current, [key]: trimmedValue }))
-      setProgress(nextProgress)
-      setStorageNotice({ tone: 'success', message: 'Reflection saved locally on this browser only.' })
-    } catch {
-      setStorageNotice({ tone: 'warning', message: 'Reflection could not be saved locally. Your draft remains on screen; copy it before closing if you need to keep it.' })
-    }
-  }
 
-  const deleteReflection = (key: string) => {
-    if (!window.confirm('Delete this saved reflection from this browser? This cannot be undone.')) return
-    const remainingSaved = { ...progress.savedReflections }
-    const remainingDrafts = { ...draftReflections }
-    delete remainingSaved[key]
-    delete remainingDrafts[key]
-    const nextProgress = { ...progress, savedReflections: remainingSaved }
+    // Apply the whole task to one copy. Empty fields only remove previously saved entries.
+    let removesSavedText = false
+    for (const key of keys) {
+      const value = saving ? change.save[key].trimEnd() : ''
+      if (value) savedReflections[key] = value
+      else if (Object.hasOwn(savedReflections, key)) {
+        removesSavedText = true
+        delete savedReflections[key]
+      }
+    }
+    if (removesSavedText) {
+      const question = saving
+        ? 'Save your changes and delete the saved text in the fields you cleared?'
+        : keys.length > 1
+          ? 'Delete all saved fields and clear drafts for this task on this browser?'
+          : 'Delete this saved reflection from this browser?'
+      if (!window.confirm(`${question} This cannot be undone.`)) return
+    }
+
+    const nextProgress: ProgramProgress = {
+      ...progress,
+      status: saving && progress.status === 'not_started' ? 'in_progress' : progress.status,
+      savedReflections,
+    }
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(nextProgress))
-      setProgress(nextProgress)
-      setDraftReflections(remainingDrafts)
-      setStorageNotice({ tone: 'success', message: 'Saved reflection deleted from this browser.' })
     } catch {
-      setStorageNotice({ tone: 'warning', message: 'Reflection could not be deleted because local storage was unavailable. Try again before sharing this device.' })
+      setStorageNotice({ tone: 'warning', message: saving
+        ? 'Writing could not be saved locally. Your draft remains on screen. Copy it before closing if you need to keep it.'
+        : 'Saved writing could not be deleted. Check browser storage and try again before sharing this device.' })
+      return
     }
+
+    explicitlySavedProgress.current = nextProgress
+    setProgress(nextProgress)
+    setDraftReflections(current => {
+      // These inputs now fall back to the saved values. Keep other tasks’ drafts intact.
+      const remaining = { ...current }
+      for (const key of keys) delete remaining[key]
+      return remaining
+    })
+    setStorageNotice({ tone: 'success', message: saving
+      ? 'Writing saved locally on this browser only.'
+      : 'Saved writing deleted from this browser.' })
   }
 
   const toggleRoadmapTask = (day: number, taskId: string) => {
@@ -714,7 +742,7 @@ function App() {
           {activeTab === 'what-to-expect' && <WhatToExpect onSupport={() => goTo('support')} onHome={() => { goTo('today'); requestAnimationFrame(() => document.getElementById('what-to-expect-entry')?.focus()) }} />}
           {activeTab === 'today' && <Today onOpenExpect={() => goTo('what-to-expect')} progress={progress} toolState={toolState} personalization={personalization} notificationPreferences={notificationPreferences} notificationPermission={notificationPermission} notificationPlatform={notificationPlatform} notificationDeliveryStatus={notificationDeliveryStatus} onNotificationPreferencesChange={setNotificationPreferences} onRequestNotificationPermission={requestNotificationPermission} onOpenReset={openReset} onOpenPath={() => { setPathDayOpen(false); goTo('path') }} onOpenToolbox={() => { setResetView('toolbox'); goTo('reset') }} onOpenPersonalizedRecommendation={openPersonalizedRecommendation} onClearProgramData={clearProgramData} onClearToolData={clearToolData} onClearAllLocalData={clearAllLocalData} />}
           {activeTab === 'reset' && <ResetExperience view={resetView} selectedNeedId={selectedNeedId} activeToolId={activeToolId} activeToolContext={activeToolContext} toolState={toolState} personalization={personalization} onSelectNeed={selectNeed} onSetView={setResetView} onStartTool={startTool} onCompleteTool={completeStandaloneTool} onToggleFavourite={toggleFavourite} onHome={() => goTo('today')} onSupport={() => goTo('support')} />}
-          {activeTab === 'path' && <MyPath progress={progress} progressModel={progressViewModel} toolState={toolState} selectedDay={selectedDay} dayDetailOpen={pathDayOpen} draftReflections={draftReflections} onSelectDay={(day) => { setSelectedDay(day); setPathDayOpen(true) }} onOpenDayDetail={() => setPathDayOpen(true)} onCloseDayDetail={() => setPathDayOpen(false)} onReset={openReset} onStartTool={startTool} onToggleFavourite={toggleFavourite} onToggleSection={toggleSection} onDraftReflection={(key, value) => setDraftReflections((current) => ({ ...current, [key]: value }))} onSaveReflection={saveReflection} onDeleteReflection={deleteReflection} onToggleRoadmapTask={toggleRoadmapTask} onCompleteDay={completeDay} onSupport={() => goTo('support')} />}
+          {activeTab === 'path' && <MyPath progress={progress} progressModel={progressViewModel} toolState={toolState} selectedDay={selectedDay} dayDetailOpen={pathDayOpen} draftReflections={draftReflections} onSelectDay={(day) => { setSelectedDay(day); setPathDayOpen(true) }} onOpenDayDetail={() => setPathDayOpen(true)} onCloseDayDetail={() => setPathDayOpen(false)} onReset={openReset} onStartTool={startTool} onToggleFavourite={toggleFavourite} onToggleSection={toggleSection} onDraftReflection={(key, value) => setDraftReflections((current) => ({ ...current, [key]: value }))} onUpdateReflections={updateReflections} onToggleRoadmapTask={toggleRoadmapTask} onCompleteDay={completeDay} onSupport={() => goTo('support')} />}
           {activeTab === 'support' && <Support />}
           </div>
           {realTimeSupportOpen && <RealTimeSupport onExit={() => { setRealTimeSupportOpen(false); requestAnimationFrame(() => realTimeSupportLaunch.current?.focus()) }} onSupport={() => goTo('support')} />}
@@ -1224,7 +1252,7 @@ function ToolError({ onToolbox, onReset }: { onToolbox: () => void; onReset: () 
   )
 }
 
-function MyPath({ progress, progressModel, toolState, selectedDay, dayDetailOpen, draftReflections, onSelectDay, onOpenDayDetail, onCloseDayDetail, onReset, onSupport, onStartTool, onToggleFavourite, onToggleSection, onDraftReflection, onSaveReflection, onDeleteReflection, onToggleRoadmapTask, onCompleteDay }: { progress: ProgramProgress; progressModel: ProgressViewModel; toolState: ToolState; selectedDay: number; dayDetailOpen: boolean; draftReflections: Record<string, string>; onSelectDay: (day: number) => void; onOpenDayDetail: () => void; onCloseDayDetail: () => void; onReset: () => void; onSupport: () => void; onStartTool: (toolId: ToolId, context: ToolContext) => void; onToggleFavourite: (toolId: ToolId) => void; onToggleSection: (day: number, sectionId: string) => void; onDraftReflection: (key: string, value: string) => void; onSaveReflection: (key: string, value: string) => void; onDeleteReflection: (key: string) => void; onToggleRoadmapTask: (day: number, taskId: string) => void; onCompleteDay: (day: number) => void }) {
+function MyPath({ progress, progressModel, toolState, selectedDay, dayDetailOpen, draftReflections, onSelectDay, onOpenDayDetail, onCloseDayDetail, onReset, onSupport, onStartTool, onToggleFavourite, onToggleSection, onDraftReflection, onUpdateReflections, onToggleRoadmapTask, onCompleteDay }: { progress: ProgramProgress; progressModel: ProgressViewModel; toolState: ToolState; selectedDay: number; dayDetailOpen: boolean; draftReflections: Record<string, string>; onSelectDay: (day: number) => void; onOpenDayDetail: () => void; onCloseDayDetail: () => void; onReset: () => void; onSupport: () => void; onStartTool: (toolId: ToolId, context: ToolContext) => void; onToggleFavourite: (toolId: ToolId) => void; onToggleSection: (day: number, sectionId: string) => void; onDraftReflection: (key: string, value: string) => void; onUpdateReflections: UpdateReflections; onToggleRoadmapTask: (day: number, taskId: string) => void; onCompleteDay: (day: number) => void }) {
   const selected = getProgramDay(selectedDay)
   const completedSections = getCompletedSections(progress, selected.day)
   const insights = useMemo(() => resolveProgressInsights(progressModel), [progressModel])
@@ -1259,7 +1287,7 @@ function MyPath({ progress, progressModel, toolState, selectedDay, dayDetailOpen
       {dayDetailOpen && (
         <div ref={dayDetailRef} className="stack" aria-live="polite">
           <button className="text-button left" type="button" onClick={onCloseDayDetail}>← Back to path overview</button>
-          <DayExperience day={selected} progress={progress} completedSections={completedSections} draftReflections={draftReflections} onStartTool={onStartTool} onToggleSection={onToggleSection} onDraftReflection={onDraftReflection} onSaveReflection={onSaveReflection} onDeleteReflection={onDeleteReflection} onToggleRoadmapTask={onToggleRoadmapTask} onCompleteDay={onCompleteDay} onSupport={onSupport} />
+          <DayExperience day={selected} progress={progress} completedSections={completedSections} draftReflections={draftReflections} onStartTool={onStartTool} onToggleSection={onToggleSection} onDraftReflection={onDraftReflection} onUpdateReflections={onUpdateReflections} onToggleRoadmapTask={onToggleRoadmapTask} onCompleteDay={onCompleteDay} onSupport={onSupport} />
         </div>
       )}
 
@@ -1428,10 +1456,10 @@ function ProgressIntegrityNotes({ notes }: { notes: string[] }) {
   )
 }
 
-function DayExperience({ day, progress, completedSections, draftReflections, onStartTool, onToggleSection, onDraftReflection, onSaveReflection, onDeleteReflection, onToggleRoadmapTask, onCompleteDay, onSupport }: { day: ProgramDay; progress: ProgramProgress; completedSections: string[]; draftReflections: Record<string, string>; onStartTool: (toolId: ToolId, context: ToolContext) => void; onToggleSection: (day: number, sectionId: string) => void; onDraftReflection: (key: string, value: string) => void; onSaveReflection: (key: string, value: string) => void; onDeleteReflection: (key: string) => void; onToggleRoadmapTask: (day: number, taskId: string) => void; onCompleteDay: (day: number) => void; onSupport: () => void }) {
+function DayExperience({ day, progress, completedSections, draftReflections, onStartTool, onToggleSection, onDraftReflection, onUpdateReflections, onToggleRoadmapTask, onCompleteDay, onSupport }: { day: ProgramDay; progress: ProgramProgress; completedSections: string[]; draftReflections: Record<string, string>; onStartTool: (toolId: ToolId, context: ToolContext) => void; onToggleSection: (day: number, sectionId: string) => void; onDraftReflection: (key: string, value: string) => void; onUpdateReflections: UpdateReflections; onToggleRoadmapTask: (day: number, taskId: string) => void; onCompleteDay: (day: number) => void; onSupport: () => void }) {
   const roadmap = getRoadmapForDay(day.day)
   if (roadmap) {
-    return <DayRoadmapExperience key={roadmap.day} roadmap={roadmap} progress={progress} draftReflections={draftReflections} onDraftReflection={onDraftReflection} onSaveReflection={onSaveReflection} onDeleteReflection={onDeleteReflection} onToggleRoadmapTask={onToggleRoadmapTask} onSupport={onSupport} />
+    return <DayRoadmapExperience key={roadmap.day} roadmap={roadmap} progress={progress} draftReflections={draftReflections} onDraftReflection={onDraftReflection} onUpdateReflections={onUpdateReflections} onToggleRoadmapTask={onToggleRoadmapTask} onSupport={onSupport} />
   }
 
   const complete = progress.completedDays.includes(day.day)
@@ -1473,7 +1501,7 @@ function DayExperience({ day, progress, completedSections, draftReflections, onS
 
       <div className="day-sections">
         {day.sections.map((section) => (
-          <ProgramSectionCard key={section.id} day={day.day} section={section} done={completedSectionSet.has(section.id)} draftReflections={draftReflections} savedReflections={progress.savedReflections} onToggleSection={onToggleSection} onDraftReflection={onDraftReflection} onSaveReflection={onSaveReflection} onDeleteReflection={onDeleteReflection} />
+          <ProgramSectionCard key={section.id} day={day.day} section={section} done={completedSectionSet.has(section.id)} draftReflections={draftReflections} savedReflections={progress.savedReflections} onToggleSection={onToggleSection} onDraftReflection={onDraftReflection} onUpdateReflections={onUpdateReflections} />
         ))}
       </div>
 
@@ -1493,7 +1521,7 @@ function getTaskReflectionKey(task: RoadmapTask) {
 }
 
 
-function DayRoadmapExperience({ roadmap, progress, draftReflections, onDraftReflection, onSaveReflection, onDeleteReflection, onToggleRoadmapTask, onSupport }: { roadmap: DayRoadmap; progress: ProgramProgress; draftReflections: Record<string, string>; onDraftReflection: (key: string, value: string) => void; onSaveReflection: (key: string, value: string) => void; onDeleteReflection: (key: string) => void; onToggleRoadmapTask: (day: number, taskId: string) => void; onSupport: () => void }) {
+function DayRoadmapExperience({ roadmap, progress, draftReflections, onDraftReflection, onUpdateReflections, onToggleRoadmapTask, onSupport }: { roadmap: DayRoadmap; progress: ProgramProgress; draftReflections: Record<string, string>; onDraftReflection: (key: string, value: string) => void; onUpdateReflections: UpdateReflections; onToggleRoadmapTask: (day: number, taskId: string) => void; onSupport: () => void }) {
   const [tasksOpen, setTasksOpen] = useState(false)
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
   const taskGroups = getChronologicalTaskGroups(roadmap)
@@ -1519,8 +1547,7 @@ function DayRoadmapExperience({ roadmap, progress, draftReflections, onDraftRefl
         draftReflections={draftReflections}
         savedReflections={progress.savedReflections}
         onDraftReflection={onDraftReflection}
-        onSaveReflection={onSaveReflection}
-        onDeleteReflection={onDeleteReflection}
+        onUpdateReflections={onUpdateReflections}
         onMark={() => onToggleRoadmapTask(roadmap.day, task.id)}
         onOpenTask={setExpandedTaskId}
         onBack={closeTask}
@@ -1698,22 +1725,20 @@ function AffirmationCards() {
   )
 }
 
-function TaskWritingFields({ reflectionKey, labels, examples, draftReflections, savedReflections, onDraftReflection, onSaveReflection, onDeleteReflection }: { reflectionKey: string; labels: string[]; examples?: string[]; draftReflections: Record<string, string>; savedReflections: Record<string, string>; onDraftReflection: (key: string, value: string) => void; onSaveReflection: (key: string, value: string) => void; onDeleteReflection: (key: string) => void }) {
-  const values = labels.map((_, index) => {
-    const fieldKey = getWritingFieldKey(reflectionKey, index)
-    return draftReflections[fieldKey] ?? savedReflections[fieldKey] ?? ''
-  })
+function TaskWritingFields({ reflectionKey, labels, examples, draftReflections, savedReflections, onDraftReflection, onUpdateReflections }: { reflectionKey: string; labels: string[]; examples?: string[]; draftReflections: Record<string, string>; savedReflections: Record<string, string>; onDraftReflection: (key: string, value: string) => void; onUpdateReflections: UpdateReflections }) {
+  const fieldKeys = labels.map((_, index) => getWritingFieldKey(reflectionKey, index))
+  const values = fieldKeys.map(key => draftReflections[key] ?? savedReflections[key] ?? '')
   const totalLength = values.reduce((sum, value) => sum + value.length, 0)
   const hasText = values.some((value) => value.trim().length > 0)
   const overLimit = totalLength > reflectionMaxLength
-  const savedAny = labels.some((_, index) => Boolean(savedReflections[getWritingFieldKey(reflectionKey, index)]))
+  const savedAny = fieldKeys.some(key => Boolean(savedReflections[key]))
 
   return (
     <section className="writing-field-set" aria-label="Private writing fields">
       <p className="writing-field-title"><strong>Private writing fields</strong></p>
       <p className="fineprint left-copy">Saved text stays local to this browser for the prototype. It is not used for analytics, profiling or automatic insights.</p>
       {labels.map((label, index) => {
-        const fieldKey = getWritingFieldKey(reflectionKey, index)
+        const fieldKey = fieldKeys[index]
         const value = values[index]
         const example = examples?.[index]
         return (
@@ -1725,19 +1750,17 @@ function TaskWritingFields({ reflectionKey, labels, examples, draftReflections, 
       })}
       <span className={`fineprint ${overLimit ? 'warning-text' : ''}`}>{totalLength.toLocaleString()} / {reflectionMaxLength.toLocaleString()} total characters across this task.</span>
       <div className="button-grid two">
-        <button className="secondary" type="button" disabled={!hasText || overLimit} onClick={() => labels.forEach((_, index) => {
-          const fieldKey = getWritingFieldKey(reflectionKey, index)
-          const value = values[index]
-          if (value.trim().length > 0) onSaveReflection(fieldKey, value)
-          else onDeleteReflection(fieldKey)
-        })}>Save fields locally</button>
-        {savedAny && <button className="secondary danger" type="button" onClick={() => labels.forEach((_, index) => onDeleteReflection(getWritingFieldKey(reflectionKey, index)))}>Delete saved fields</button>}
+        <button className="secondary" type="button" disabled={!hasText || overLimit} onClick={() => {
+          const save = Object.fromEntries(fieldKeys.map((key, index) => [key, values[index]]))
+          onUpdateReflections({ save })
+        }}>Save fields locally</button>
+        {savedAny && <button className="secondary danger" type="button" onClick={() => onUpdateReflections({ delete: fieldKeys })}>Delete saved fields</button>}
       </div>
     </section>
   )
 }
 
-function TaskDetail({ task, complete, progressLabel, nextTask, reflectionKey, reflectionValue, savedReflection, draftReflections, savedReflections, onDraftReflection, onSaveReflection, onDeleteReflection, onMark, onOpenTask, onBack }: { task: RoadmapTask; complete: boolean; progressLabel: string; nextTask: RoadmapTask | null; reflectionKey: string; reflectionValue: string; savedReflection?: string; draftReflections: Record<string, string>; savedReflections: Record<string, string>; onDraftReflection: (key: string, value: string) => void; onSaveReflection: (key: string, value: string) => void; onDeleteReflection: (key: string) => void; onMark: () => void; onOpenTask: (taskId: string) => void; onBack: () => void }) {
+function TaskDetail({ task, complete, progressLabel, nextTask, reflectionKey, reflectionValue, savedReflection, draftReflections, savedReflections, onDraftReflection, onUpdateReflections, onMark, onOpenTask, onBack }: { task: RoadmapTask; complete: boolean; progressLabel: string; nextTask: RoadmapTask | null; reflectionKey: string; reflectionValue: string; savedReflection?: string; draftReflections: Record<string, string>; savedReflections: Record<string, string>; onDraftReflection: (key: string, value: string) => void; onUpdateReflections: UpdateReflections; onMark: () => void; onOpenTask: (taskId: string) => void; onBack: () => void }) {
   const content = getTaskPresentation(task)
   const markLabel = complete ? 'Undo Mark as Done' : 'Mark as Done'
   const affirmationTask = isAffirmationTask(task)
@@ -1769,7 +1792,7 @@ function TaskDetail({ task, complete, progressLabel, nextTask, reflectionKey, re
         )}
         {task.specialNote && <p className="fineprint task-safety-note">{task.specialNote.replace(/\s+/g, ' ').trim()}</p>}
         {needsMultiWriting && (
-          <TaskWritingFields reflectionKey={reflectionKey} labels={writingLabels} examples={task.examples} draftReflections={draftReflections} savedReflections={savedReflections} onDraftReflection={onDraftReflection} onSaveReflection={onSaveReflection} onDeleteReflection={onDeleteReflection} />
+          <TaskWritingFields reflectionKey={reflectionKey} labels={writingLabels} examples={task.examples} draftReflections={draftReflections} savedReflections={savedReflections} onDraftReflection={onDraftReflection} onUpdateReflections={onUpdateReflections} />
         )}
         {needsSingleWriting && (
           <div className="reflection-field task-writing-field">
@@ -1777,8 +1800,8 @@ function TaskDetail({ task, complete, progressLabel, nextTask, reflectionKey, re
             <textarea id={`${task.id}-writing`} value={reflectionValue} onChange={(event) => onDraftReflection(reflectionKey, event.target.value)} placeholder="Write only what is useful. Saved text stays local to this browser for the prototype." maxLength={reflectionMaxLength} />
             <span className={`fineprint ${reflectionOverLimit ? 'warning-text' : ''}`}>{reflectionValue.length.toLocaleString()} / {reflectionMaxLength.toLocaleString()} characters. Not used for analytics, profiling or personalization.</span>
             <div className="button-grid two">
-              <button className="secondary" type="button" disabled={reflectionValue.trim().length === 0 || reflectionOverLimit} onClick={() => onSaveReflection(reflectionKey, reflectionValue)}>Save locally</button>
-              {savedReflection && <button className="secondary danger" type="button" onClick={() => onDeleteReflection(reflectionKey)}>Delete saved text</button>}
+              <button className="secondary" type="button" disabled={reflectionValue.trim().length === 0 || reflectionOverLimit} onClick={() => onUpdateReflections({ save: { [reflectionKey]: reflectionValue } })}>Save locally</button>
+              {savedReflection && <button className="secondary danger" type="button" onClick={() => onUpdateReflections({ delete: [reflectionKey] })}>Delete saved text</button>}
             </div>
           </div>
         )}
@@ -1804,7 +1827,7 @@ function TaskDetail({ task, complete, progressLabel, nextTask, reflectionKey, re
   )
 }
 
-function ProgramSectionCard({ day, section, done, draftReflections, savedReflections, onToggleSection, onDraftReflection, onSaveReflection, onDeleteReflection }: { day: number; section: ProgramSection; done: boolean; draftReflections: Record<string, string>; savedReflections: Record<string, string>; onToggleSection: (day: number, sectionId: string) => void; onDraftReflection: (key: string, value: string) => void; onSaveReflection: (key: string, value: string) => void; onDeleteReflection: (key: string) => void }) {
+function ProgramSectionCard({ day, section, done, draftReflections, savedReflections, onToggleSection, onDraftReflection, onUpdateReflections }: { day: number; section: ProgramSection; done: boolean; draftReflections: Record<string, string>; savedReflections: Record<string, string>; onToggleSection: (day: number, sectionId: string) => void; onDraftReflection: (key: string, value: string) => void; onUpdateReflections: UpdateReflections }) {
   const reflectionKey = getSectionKey(day, section.id)
   const reflectionValue = draftReflections[reflectionKey] ?? savedReflections[reflectionKey] ?? ''
   const savedReflection = savedReflections[reflectionKey]
@@ -1841,8 +1864,8 @@ function ProgramSectionCard({ day, section, done, draftReflections, savedReflect
           />
           <span id={reflectionHelpId} className={`fineprint ${reflectionOverLimit ? 'warning-text' : ''}`}>{reflectionValue.length.toLocaleString()} / {reflectionMaxLength.toLocaleString()} characters. Saved reflection text stays local to this browser and is not used for personalization or automatic insights.</span>{' '}
           <div className="button-grid two">
-            <button className="secondary" type="button" disabled={reflectionValue.trim().length === 0 || reflectionOverLimit} onClick={() => onSaveReflection(reflectionKey, reflectionValue)}>Save reflection</button>
-            {savedReflection && <button className="secondary danger" type="button" onClick={() => onDeleteReflection(reflectionKey)}>Delete saved reflection</button>}
+            <button className="secondary" type="button" disabled={reflectionValue.trim().length === 0 || reflectionOverLimit} onClick={() => onUpdateReflections({ save: { [reflectionKey]: reflectionValue } })}>Save reflection</button>
+            {savedReflection && <button className="secondary danger" type="button" onClick={() => onUpdateReflections({ delete: [reflectionKey] })}>Delete saved reflection</button>}
           </div>{' '}
           {savedReflection && <small>Saved locally for this prototype. Do not use this as production privacy architecture.</small>}
         </label>
